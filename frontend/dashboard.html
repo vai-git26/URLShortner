@@ -1,0 +1,147 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>URL Shortener – Dashboard</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="/static/app.js"></script>
+
+
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <h1>Your links 🔗</h1>
+      <div>
+        <a class="btn" href="#" id="logout">Logout</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label>Long URL</label>
+          <input id="long-url" type="url" placeholder="https://example.com/very/long/link" />
+        </div>
+        <div>
+          <label>Expiry (days)</label>
+          <input id="expiry-days" type="number" min="1" max="365" value="7" />
+        </div>
+      </div>
+      <button id="shorten" style="margin-top:12px">Shorten</button>
+      <p><small id="msg" class="muted"></small></p>
+    </div>
+    <br>
+    <div class="card">
+      <h2>My URLs</h2>
+      
+      <div class="list" id="list"></div>
+      <p class="center"><small class="muted">Click a short URL to test redirection. Expired links return “URL expired”.</small></p>
+    </div>
+  </div>
+
+
+<script>
+  guardAuthOrRedirect();
+
+  function setMsg(msg) {
+    const el = document.getElementById('msg');
+    el.textContent = msg;
+    if (msg) setTimeout(() => { el.textContent = ""; }, 3000);
+  }
+
+  document.getElementById('logout').onclick = () => { 
+    logout(); 
+    location.href = "/"; 
+  };
+
+    document.getElementById('shorten').onclick = async () => {
+    const input = document.getElementById('long-url');
+    const original_url = input.value.trim();
+    const expiry_days = parseInt(document.getElementById('expiry-days').value || "7", 10);
+
+    const r = await shorten(original_url, expiry_days);
+    setMsg(r.ok ? "Short URL created!" : (r.error || "Failed to shorten"));
+
+    if (r.ok) {
+        input.value = "";   // 🔥 clear the field
+        await renderList(true); // prepend new item
+    }
+    };
+
+  async function renderList(prepend = false) {
+    const container = document.getElementById('list');
+
+    try {
+      const r = await listMine();
+      if (!r.ok) {
+        container.innerHTML = `<small class="muted">${r.error || "Failed to load"}</small>`;
+        return;
+      }
+
+      if (!r.data.urls.length) {
+        container.innerHTML = `<small class="muted">No URLs yet. Shorten one above!</small>`;
+        return;
+      }
+
+      if (!prepend) container.innerHTML = "";
+
+      r.data.urls.forEach((u) => {
+        const expired = u.expires_at && (new Date(u.expires_at) <= new Date());
+
+        // check if already exists in DOM
+        let div = container.querySelector(`[data-id="${u.id}"]`);
+        if (!div) {
+          div = document.createElement('div');
+          div.className = "item";
+          div.dataset.id = u.id;
+          container.appendChild(div);
+        }
+
+        div.innerHTML = `
+          <a class="link" href="${u.short_url}" target="_blank">${u.short_url}</a>
+          <div class="link">${u.original_url}</div>
+          <span class="badge">${u.click_count} clicks</span>
+          <span class="badge">${u.expires_at ? ("Expires: " + new Date(u.expires_at).toLocaleDateString()) : "No expiry"}</span>
+          <div class="actions">
+            ${expired ? '<span class="badge" style="background:#3a2230;color:#ffd1d1">Expired</span>' : ''}
+            <button class="secondary" data-del="${u.id}">Delete</button>
+          </div>
+        `;
+      });
+
+      // wire delete buttons
+    container.querySelectorAll("[data-del]").forEach(btn => {
+      btn.onclick = async () => {
+        const id = btn.getAttribute("data-del");
+        const ok = confirm("Delete this short URL?");
+        if (!ok) return;
+
+        // 🔥 Remove instantly
+        container.querySelector(`[data-id="${id}"]`)?.remove();
+
+        const r = await delUrl(id);
+        if (r.ok) {
+          setMsg("Deleted");
+        } else {
+          setMsg(r.error || "Delete failed");
+          await renderList(false); // restore if backend failed
+        }
+      };
+    });
+
+    } catch (err) {
+      container.innerHTML = `<small class="muted">Error: ${err.message || err}</small>`;
+    }
+  }
+  // Initial load
+  renderList();
+
+  // Instead of full reload, just refresh counts on focus
+  window.addEventListener("focus", () => renderList(false));
+</script>
+
+
+</body>
+</html>

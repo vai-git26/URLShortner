@@ -1,0 +1,87 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>URL Shortener – Sign In</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="/static/app.js"></script>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Welcome 👋</h1>
+      <p><small class="muted">Sign in to continue</small></p>
+
+      <div id="login-form">
+        <h2>Login</h2>
+        <label>Email</label>
+        <input id="login-email" type="email" placeholder="you@example.com">
+        <label>Password</label>
+        <input id="login-password" type="password" placeholder="••••••••">
+        <br>
+        <br>
+        <button id="login-btn">Login</button>
+
+        <p class="forgot-link">
+          <p class="center"><small><a href="/forgot-password.html" id="fp">Forgot password?</a></small></p>
+        </p>
+
+        <p class="center"><small>New user? <a href="#" id="show-register">Create an account</a></small></p>
+      </div>
+
+      <div id="register-form" style="display:none;">
+        <h2>Create Account</h2>
+        <label>Email</label>
+        <input id="reg-email" type="email" placeholder="you@example.com">
+        <label>Password</label>
+        <input id="reg-password" type="password" placeholder="Min 6 chars">
+        <br>
+        <br>
+        <button id="reg-btn">Register</button>
+        <p class="center"><small>Already have an account? <a href="#" id="show-login">Back to login</a></small></p>
+      </div>
+      <p class="center"><small id="auth-msg" class="muted"></small></p>
+    </div>
+  </div>
+
+  <script>
+   
+    document.getElementById('show-register').onclick = (e) => {
+      e.preventDefault();
+      document.getElementById('login-form').style.display = "none";
+      document.getElementById('register-form').style.display = "block";
+    };
+    document.getElementById('show-login').onclick = (e) => {
+      e.preventDefault();
+      document.getElementById('register-form').style.display = "none";
+      document.getElementById('login-form').style.display = "block";
+    };
+
+    document.getElementById('login-btn').onclick = async () => {
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const res = await login(email, password);
+      setMsg(res.ok ? "Logged in!" : (res.error || "Login failed"));
+      if (res.ok) location.href = "/dashboard";
+    };
+
+    document.getElementById('reg-btn').onclick = async () => {
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+      const r = await register(email, password);
+      setMsg(r.ok ? "Registered! Please login now." : (r.error || "Registration failed"));
+
+      if (r.ok) {
+        setTimeout(() => {
+          document.getElementById('register-form').style.display = "none";
+          document.getElementById('login-form').style.display = "block";
+          setMsg("Account created! Please log in.");
+        }, 1000);
+      }
+    };
+
+    function setMsg(t){ document.getElementById('auth-msg').innerText = t; }
+  </script>
+</body>
+</html>
